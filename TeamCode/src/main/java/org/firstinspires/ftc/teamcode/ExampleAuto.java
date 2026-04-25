@@ -2,97 +2,238 @@ package org.firstinspires.ftc.teamcode;
 
 
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.geometry.BezierCurve;
 import com.pedropathing.geometry.BezierLine;
 import com.pedropathing.geometry.Pose;
 import com.pedropathing.paths.Path;
 import com.pedropathing.paths.PathChain;
 import com.pedropathing.util.Timer;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import  com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.IMU;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
+@Configurable
 @Autonomous(name = "Example Auto", group = "Examples")
 public class ExampleAuto extends OpMode {
 
     private Follower follower;
     private Timer pathTimer, actionTimer, opmodeTimer;
 
+    public static double HighVelocityShot = 1500;
+    public static double LowVelocityShot = 1275;
+    public double curTargetVelocity = HighVelocityShot;
+    public static double F = 15;//17.5
+    public static double P = 200;
+    public static int TARGET_ID = 24;
+    public static double Lp = 0.02;
+    public static double Ld = 0.002;
+    public static double MaxPower = 0.5;
+    public static double MinPower = 0.05;
+    public static double Tolerance = 0.5;
+
+    // Safety Limits
+    public static boolean Limits = true;
+    public static int MinPo = -7300;
+    public static int Maxpo = 6300;
+
+    public static double power = 0.7;
+
+
+    //do not touch, for turret
+    private double lastError = 0;
+    private ElapsedTime pidTimer = new ElapsedTime();
+    private String status = "Initializing";
+    public static double ARM_UP = 0.3, ARM_DOWN = 0.0;
+    private ElapsedTime RevolverTimer = new ElapsedTime();
+    private boolean RevovlerMoving = false;
     private int pathState;
-    private final Pose startPose = new Pose(56, 8, Math.toRadians(90)); // Start Pose of our robot.
-    private final Pose scorePose = new Pose(42.952224052718286, 35.051070840197696, Math.toRadians(180)); // Scoring Pose of our robot. It is facing the goal at a 135 degree angle.
-    private final Pose pickup1Pose = new Pose(14.255354200988469, 35.04777594728172, Math.toRadians(180)); // Highest (First Set) of Artifacts from the Spike Mark.
 
 
+    private DcMotorEx shooterT;
+    private DcMotorEx shooterB;
+    private Servo arm;
+    TeleopRev Revolver;
+    private DcMotor Intake;
+    private Limelight3A limelight;
+    private IMU imu;
+    private CRServo turretServo;
+    private ElapsedTime pidTimers = new ElapsedTime();
     private Path scorePreload;
-    private PathChain grabPickup1, scorePickup1, grabPickup2, scorePickup2, grabPickup3, scorePickup3;
+    private PathChain Path1, Path2, Path3, Path4, Path5,Path6;
 
     public void buildPaths() {
-        /* This is our scorePreload path. We are using a BezierLine, which is a straight line. */
-        scorePreload = new Path(new BezierLine(startPose, scorePose));
-        scorePreload.setLinearHeadingInterpolation(startPose.getHeading(), scorePose.getHeading());
-
-    /* Here is an example for Constant Interpolation
-    scorePreload.setConstantInterpolation(startPose.getHeading()); */
-
-        /* This is our grabPickup1 PathChain. We are using a single path with a BezierLine, which is a straight line. */
-        grabPickup1 = follower.pathBuilder()
-                .addPath(new BezierLine(scorePose, pickup1Pose))
-                .setLinearHeadingInterpolation(scorePose.getHeading(), pickup1Pose.getHeading())
+        Path1 = follower.pathBuilder()
+                .addPath(
+                        new BezierCurve(
+                                new Pose(56.000, 8.000),
+                                new Pose(56.356, 40.488),
+                                new Pose(11.163, 35.051)
+                        )
+                )
+                .setConstantHeadingInterpolation(Math.toRadians(180))
                 .build();
 
-        /* This is our scorePickup1 PathChain. We are using a single path with a BezierLine, which is a straight line. */
-        scorePickup1 = follower.pathBuilder()
-                .addPath(new BezierLine(pickup1Pose, scorePose))
-                .setLinearHeadingInterpolation(pickup1Pose.getHeading(), scorePose.getHeading())
+        Path2 = follower.pathBuilder()
+                .addPath(
+                        new BezierLine(
+                                new Pose(11.163, 35.051),
+                                new Pose(60.099, 8.012)
+                        )
+                )
+                .setConstantHeadingInterpolation(Math.toRadians(180))
                 .build();
 
-    }
+        Path3 = follower.pathBuilder()
+                .addPath(
+                        new BezierLine(
+                                new Pose(60.099, 8.012),
+                                new Pose(11.868, 17.875)
+                        )
+                )
+                .setLinearHeadingInterpolation(Math.toRadians(180), Math.toRadians(-157))
+                .build();
+
+        Path4 = follower.pathBuilder()
+                .addPath(
+                        new BezierLine(
+                                new Pose(11.868, 17.875),
+                                new Pose(12.516, 7.601)
+                        )
+                )
+                .setLinearHeadingInterpolation(Math.toRadians(-157), Math.toRadians(180))
+                .build();
+
+        Path5 = follower.pathBuilder()
+                .addPath(
+                        new BezierLine(
+                                new Pose(12.516, 7.601),
+                                new Pose(9.213, 4.885)
+                        )
+                )
+                .setConstantHeadingInterpolation(Math.toRadians(180))
+                .build();
+
+        Path6 = follower.pathBuilder()
+                .addPath(
+                        new BezierLine(
+                                new Pose(9.213, 4.885),
+                                new Pose(61.206, 5.456)
+                        )
+                )
+                .setConstantHeadingInterpolation(Math.toRadians(180))
+                .build();
+
+        }
 
     public void autonomousPathUpdate() {
         switch (pathState) {
             case 0:
-                follower.followPath(scorePreload);
-                setPathState(1);
+                shooterT.setVelocity(curTargetVelocity);
+                shooterB.setVelocity(curTargetVelocity);
+                if(actionTimer.getElapsedTimeSeconds() > 2) {
+                    if (!RevovlerMoving) {
+                        RevolverTimer.reset();
+                        RevovlerMoving = true;
+                    }
+                    double elapsed = RevolverTimer.seconds();
+                    if (elapsed < 0.5) {
+                        Revolver.setTargetPosition(48);
+                        if (elapsed > 0.3 && elapsed < 0.45) arm.setPosition(ARM_UP);
+                        else arm.setPosition(ARM_DOWN);
+                    } else if (elapsed < 1.0) {
+                        Revolver.setTargetPosition(144);
+                        if (elapsed > 0.8 && elapsed < 0.95) arm.setPosition(ARM_UP);
+                        else arm.setPosition(ARM_DOWN);
+                    } else if (elapsed < 1.5) {
+                        Revolver.setTargetPosition(240);
+                        if (elapsed > 1.3 && elapsed < 1.45) arm.setPosition(ARM_UP);
+                        else arm.setPosition(ARM_DOWN);
+                    } else {
+                        RevovlerMoving = false;
+                        arm.setPosition(ARM_DOWN);
+                        Revolver.goToSlot(0);
+                        setPathState(1);
+                    }
+
+                }
                 break;
+
             case 1:
 
-            /* You could check for
-            - Follower State: "if(!follower.isBusy()) {}"
-            - Time: "if(pathTimer.getElapsedTimeSeconds() > 1) {}"
-            - Robot Position: "if(follower.getPose().getX() > 36) {}"
-            */
-
-                /* This case checks the robot's position and will wait until the robot position is close (1 inch away) from the scorePose's position */
-                if (!follower.isBusy()) {
-                    /* Score Preload */
-
-                    /* Since this is a pathChain, we can have Pedro hold the end point while we are grabbing the sample */
-                    follower.followPath(grabPickup1, true);
+             if (!follower.isBusy()) {
+                    Intake.setPower(-1);
+                    follower.followPath(Path1,power, true);
                     setPathState(2);
                 }
                 break;
             case 2:
-                /* This case checks the robot's position and will wait until the robot position is close (1 inch away) from the pickup1Pose's position */
-                if (!follower.isBusy()) {
-                    /* Grab Sample */
+                if (Revolver.getBallCount() == 3 && !follower.isBusy()) {
+                    follower.followPath(Path2, true);
+                }
 
-                    /* Since this is a pathChain, we can have Pedro hold the end point while we are scoring the sample */
-                    follower.followPath(scorePickup1, true);
-                    setPathState(3);
+               if(follower.getPose().getX() > 60.099 && actionTimer.getElapsedTimeSeconds() > 1) {
+                   if (!RevovlerMoving) {
+                       RevolverTimer.reset();
+                       RevovlerMoving = true;
+                   }
+                   double elapsed = RevolverTimer.seconds();
+                   if (elapsed < 0.5) {
+                       Revolver.setTargetPosition(240);
+                       if (elapsed > 0.3 && elapsed < 0.45) arm.setPosition(ARM_UP);
+                       else arm.setPosition(ARM_DOWN);
+                   } else if (elapsed < 1.0) {
+                       Revolver.setTargetPosition(144);
+                       if (elapsed > 0.8 && elapsed < 0.95) arm.setPosition(ARM_UP);
+                       else arm.setPosition(ARM_DOWN);
+                   } else if (elapsed < 1.5) {
+                       Revolver.setTargetPosition(48);
+                       if (elapsed > 1.3 && elapsed < 1.45) arm.setPosition(ARM_UP);
+                       else arm.setPosition(ARM_DOWN);
+                   } else {
+                       RevovlerMoving = false;
+                       arm.setPosition(ARM_DOWN);
+                       Revolver.goToSlot(0);
+                       setPathState(3);
+                   }
+
                 }
                 break;
-            case 3:
-                /* This case checks the robot's position and will wait until the robot position is close (1 inch away) from the scorePose's position */
-                if (!follower.isBusy()) {
-                    /* Score Sample */
 
-                    /* Since this is a pathChain, we can have Pedro hold the end point while we are grabbing the sample */
-                    follower.followPath(grabPickup2, true);
+            case 3:
+              if (!follower.isBusy()) {
+                follower.followPath(Path3, true);
+                    setPathState(4);
+                }
+                break;
+            case 4:
+                if (!follower.isBusy()){
+                    follower.followPath(Path4,power, true);
+                    setPathState(5);
+                }
+                break;
+
+            case 5:
+                if (!follower.isBusy()){
+                    follower.followPath(Path5, true);
                     setPathState(-1);
                 }
                 break;
+
 
         }
     }
@@ -112,14 +253,26 @@ public class ExampleAuto extends OpMode {
     public void loop() {
 
         // These loop the movements of the robot, these must be called continuously in order to work
+        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
+        PIDFCoefficients pidfCoefficients1 = new PIDFCoefficients(P,0, 0, F);
+        shooterT.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        shooterB.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients1);
+        Revolver.update();
+
         follower.update();
         autonomousPathUpdate();
+
+
+        runTurretLogic();
+
 
         // Feedback to Driver Hub for debugging
         telemetry.addData("path state", pathState);
         telemetry.addData("x", follower.getPose().getX());
         telemetry.addData("y", follower.getPose().getY());
         telemetry.addData("heading", follower.getPose().getHeading());
+        telemetry.addData("elasped",pathTimer.getElapsedTimeSeconds());
+        telemetry.addData("Ball count",Revolver.getBallCount());
         telemetry.update();
     }
 
@@ -130,14 +283,110 @@ public class ExampleAuto extends OpMode {
     public void init() {
         pathTimer = new Timer();
         opmodeTimer = new Timer();
+        actionTimer = new Timer();
         opmodeTimer.resetTimer();
 
 
+
+
         follower = Constants.createFollower(hardwareMap);
+        Revolver = new TeleopRev(hardwareMap);
+
+        turretServo = hardwareMap.get(CRServo.class, "Turret");
+        turretServo.setDirection(CRServo.Direction.REVERSE);
+
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        limelight.setPollRateHz(100);
+        limelight.pipelineSwitch(4);
+
+        imu = hardwareMap.get(IMU.class, "imu");
+        RevHubOrientationOnRobot orientation = new RevHubOrientationOnRobot(
+                RevHubOrientationOnRobot.LogoFacingDirection.DOWN,
+                RevHubOrientationOnRobot.UsbFacingDirection.RIGHT);
+        imu.initialize(new IMU.Parameters(orientation));
+
+        Intake = hardwareMap.get(DcMotor.class, "intake");
+        // Intake.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        Intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        Intake.setDirection(DcMotor.Direction.REVERSE);
+
+        shooterT = hardwareMap.get(DcMotorEx.class,"shooterT");
+        shooterT.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        shooterT.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, 0, 0, F);
+        shooterT.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        telemetry.addLine("init complete");
+
+        shooterB = hardwareMap.get(DcMotorEx.class,"shooterB");
+        shooterB.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        shooterB.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        PIDFCoefficients pidfCoefficients1 = new PIDFCoefficients(P,0,0,F);
+        shooterB.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients1);
+        telemetry.addLine("init complete");
+
+        arm = hardwareMap.get(Servo.class, "arm");
+        arm.setPosition(0);
+
         buildPaths();
-        follower.setStartingPose(startPose);
+        follower.setStartingPose(new Pose(56, 8, Math.toRadians(180)));
 
     }
+
+    private void runTurretLogic() {
+        YawPitchRollAngles orientation = imu.getRobotYawPitchRollAngles();
+        limelight.updateRobotOrientation(orientation.getYaw());
+        LLResult llResult = limelight.getLatestResult();
+
+
+        if (llResult != null) {
+            double TX = llResult.getTx();
+            double power = calculatePID(TX);
+
+            // Safety Limits
+            int currentPos = Intake.getCurrentPosition();//the encoder make thing more accuret
+            if (Limits) {
+                if (currentPos >= Maxpo && power > 0){
+                    power = 0;
+                }
+
+                else if (currentPos <= MinPo && power < 0){
+                    power = 0;
+                };
+            }
+
+            turretServo.setPower(power);
+            status = "Sees" + TARGET_ID;
+        } else {
+            turretServo.setPower(0);
+            status = "Searching";
+        }
+    }
+
+    private double calculatePID(double error) {
+        double deltaTime = pidTimers.seconds();
+        if (deltaTime == 0) deltaTime = 0.02;
+        pidTimers.reset();
+
+        if (Math.abs(error) < Tolerance) {
+            lastError = 0;
+            return 0;
+        }
+
+        double P = Lp * error;
+        double D = Ld * (error - lastError) / deltaTime;
+        lastError = error;
+
+        double output = P + D;
+
+        // these are pid constrant
+        if (Math.abs(output) < MinPower) {
+            output = Math.signum(output) * MinPower;
+        }
+        return Math.max(-MaxPower, Math.min(MaxPower, output));
+    }
+
 
     /**
      * This method is called continuously after Init while waiting for "play".
@@ -153,6 +402,10 @@ public class ExampleAuto extends OpMode {
     @Override
     public void start() {
         opmodeTimer.resetTimer();
+        limelight.start();
+        pidTimer.reset();
+        actionTimer.resetTimer();
+        Revolver.setBallCount(3);
         setPathState(0);
     }
 
@@ -161,5 +414,6 @@ public class ExampleAuto extends OpMode {
      **/
     @Override
     public void stop() {
+        limelight.stop();
     }
 }
