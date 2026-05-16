@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedroPathing;
+package org.firstinspires.ftc.teamcode.TeleOp;
 
 
 
@@ -12,9 +12,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.hardware.rev.RevBlinkinLedDriver;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -31,10 +29,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
-import org.firstinspires.ftc.teamcode.TeleopRev;
-
-
-import java.util.List;
+import org.firstinspires.ftc.teamcode.subsystems.TeleopRev;
 
 @Config
 @TeleOp
@@ -240,6 +235,24 @@ public class BlueTeleop extends OpMode {
             }
         }
 
+        if (gamepad1.dpad_right) {
+            Revolver.overide();
+            Revolver.speed(0.7);
+        }
+        if (gamepad1.dpad_left) {
+            Revolver.overide();
+            Revolver.speed(-0.7);
+        }
+        if(gamepad1.dpadRightWasReleased()){
+            Revolver.overide1();
+            Revolver.speed(0);
+            Revolver.resetRevolver();
+        }
+        if(gamepad1.dpadLeftWasPressed()){
+            Revolver.overide1();
+            Revolver.speed(0);
+            Revolver.resetRevolver();
+        }
 
         if (gamepad2.dpadLeftWasPressed())  Intake.setPower(-1);
         if (gamepad2.dpadRightWasPressed()) Intake.setPower(0);

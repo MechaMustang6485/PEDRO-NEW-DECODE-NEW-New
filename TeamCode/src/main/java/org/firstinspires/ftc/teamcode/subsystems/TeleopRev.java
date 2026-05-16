@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.subsystems;
 
 
 
@@ -12,7 +12,8 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.util.Range;
 
-
+import org.firstinspires.ftc.teamcode.Processors.PIDClassForAuto;
+import org.firstinspires.ftc.teamcode.Processors.PIDClassForTele;
 
 
 public class TeleopRev {
@@ -106,8 +107,11 @@ public class TeleopRev {
     }
 
     public void overide() {
-        revolver.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        revolver.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        PIDClassForTele.work();
+    }
+
+    public void overide1() {
+        PIDClassForTele.IDK();
     }
 
     public void setBallCount(int count){
@@ -118,6 +122,9 @@ public class TeleopRev {
         this.targetPosition = ticks;
         // We update ballCount to the closest slot so auto-loading doesn't get confused
         this.ballCount = Math.round((float)ticks / TICKS_PER_SLOT);
+    }
+    public void speed(double speed){
+        revolver.setPower(speed);
     }
 
     // --- Getters for Telemetry ---

@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.auto;
 
 
 
@@ -25,6 +25,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
+import org.firstinspires.ftc.teamcode.subsystems.TeleopRev;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 @Configurable
@@ -51,7 +52,7 @@ public class ExampleAuto extends OpMode {
     public static int MinPo = -7300;
     public static int Maxpo = 6300;
 
-    public static double power = 0.7;
+    public static double power = 0.6;
 
 
     //do not touch, for turret
@@ -74,15 +75,15 @@ public class ExampleAuto extends OpMode {
     private CRServo turretServo;
     private ElapsedTime pidTimers = new ElapsedTime();
     private Path scorePreload;
-    private PathChain Path1, Path2, Path3, Path4, Path5,Path6;
+    private PathChain Path1, Path2, Path3, Path4, Path5,Path6,Path7;
 
     public void buildPaths() {
         Path1 = follower.pathBuilder()
                 .addPath(
                         new BezierCurve(
                                 new Pose(56.000, 8.000),
-                                new Pose(56.356, 40.488),
-                                new Pose(11.163, 35.051)
+                                new Pose(58.728, 40.250),
+                                new Pose(9.502, 36.237)
                         )
                 )
                 .setConstantHeadingInterpolation(Math.toRadians(180))
@@ -91,8 +92,8 @@ public class ExampleAuto extends OpMode {
         Path2 = follower.pathBuilder()
                 .addPath(
                         new BezierLine(
-                                new Pose(11.163, 35.051),
-                                new Pose(60.099, 8.012)
+                                new Pose(9.502, 36.237),
+                                new Pose(41.994, 8.012)
                         )
                 )
                 .setConstantHeadingInterpolation(Math.toRadians(180))
@@ -100,44 +101,54 @@ public class ExampleAuto extends OpMode {
 
         Path3 = follower.pathBuilder()
                 .addPath(
-                        new BezierLine(
-                                new Pose(60.099, 8.012),
-                                new Pose(11.868, 17.875)
+                        new BezierCurve(
+                                new Pose(41.994, 8.012),
+                                new Pose(11.499, 30.893),
+                                new Pose(12.583, 12.511)
                         )
                 )
-                .setLinearHeadingInterpolation(Math.toRadians(180), Math.toRadians(-157))
+                .setConstantHeadingInterpolation(Math.toRadians(180))
                 .build();
 
         Path4 = follower.pathBuilder()
                 .addPath(
                         new BezierLine(
-                                new Pose(11.868, 17.875),
-                                new Pose(12.516, 7.601)
+                                new Pose(12.583, 12.511),
+                                new Pose(7.948, 12.300)
                         )
                 )
-                .setLinearHeadingInterpolation(Math.toRadians(-157), Math.toRadians(180))
+                .setConstantHeadingInterpolation(Math.toRadians(180))
                 .build();
 
         Path5 = follower.pathBuilder()
                 .addPath(
-                        new BezierLine(
-                                new Pose(12.516, 7.601),
-                                new Pose(9.213, 4.885)
+                        new BezierCurve(
+                                new Pose(7.948, 12.300),
+                                new Pose(20.105, 9.308),
+                                new Pose(7.421, 5.263)
                         )
                 )
                 .setConstantHeadingInterpolation(Math.toRadians(180))
                 .build();
-
         Path6 = follower.pathBuilder()
                 .addPath(
                         new BezierLine(
-                                new Pose(9.213, 4.885),
-                                new Pose(61.206, 5.456)
+                                new Pose(7.421, 5.263),
+                                new Pose(4.158, 1.789)
                         )
                 )
                 .setConstantHeadingInterpolation(Math.toRadians(180))
                 .build();
 
+        Path7 = follower.pathBuilder()
+                .addPath(
+                        new BezierLine(
+                                new Pose(4.158, 1.789),
+                                new Pose(44.789, 7.105)
+                        )
+                )
+                .setConstantHeadingInterpolation(Math.toRadians(180))
+                .build();
         }
 
     public void autonomousPathUpdate() {
@@ -184,53 +195,80 @@ public class ExampleAuto extends OpMode {
             case 2:
                 if (Revolver.getBallCount() == 3 && !follower.isBusy()) {
                     follower.followPath(Path2, true);
+
+                    if(follower.getPose().getX() > 41.994 && actionTimer.getElapsedTimeSeconds() > 1) {
+                        if (!RevovlerMoving) {
+                            RevolverTimer.reset();
+                            RevovlerMoving = true;
+                        }
+                        double elapsed = RevolverTimer.seconds();
+                        if (elapsed < 0.5) {
+                            Revolver.setTargetPosition(240);
+                            if (elapsed > 0.3 && elapsed < 0.45) arm.setPosition(ARM_UP);
+                            else arm.setPosition(ARM_DOWN);
+                        } else if (elapsed < 1.0) {
+                            Revolver.setTargetPosition(144);
+                            if (elapsed > 0.8 && elapsed < 0.99) arm.setPosition(ARM_UP);
+                            else arm.setPosition(ARM_DOWN);
+                        } else if (elapsed < 1.5) {
+                            Revolver.setTargetPosition(48);
+                            if (elapsed > 1.3 && elapsed < 1.45) arm.setPosition(ARM_UP);
+                            else arm.setPosition(ARM_DOWN);
+                        } else {
+                            RevovlerMoving = false;
+                            arm.setPosition(ARM_DOWN);
+                            Revolver.goToSlot(0);
+                            setPathState(3);
+                        }
+
+                    }
                 }
 
-               if(follower.getPose().getX() > 60.099 && actionTimer.getElapsedTimeSeconds() > 1) {
-                   if (!RevovlerMoving) {
-                       RevolverTimer.reset();
-                       RevovlerMoving = true;
-                   }
-                   double elapsed = RevolverTimer.seconds();
-                   if (elapsed < 0.5) {
-                       Revolver.setTargetPosition(240);
-                       if (elapsed > 0.3 && elapsed < 0.45) arm.setPosition(ARM_UP);
-                       else arm.setPosition(ARM_DOWN);
-                   } else if (elapsed < 1.0) {
-                       Revolver.setTargetPosition(144);
-                       if (elapsed > 0.8 && elapsed < 0.95) arm.setPosition(ARM_UP);
-                       else arm.setPosition(ARM_DOWN);
-                   } else if (elapsed < 1.5) {
-                       Revolver.setTargetPosition(48);
-                       if (elapsed > 1.3 && elapsed < 1.45) arm.setPosition(ARM_UP);
-                       else arm.setPosition(ARM_DOWN);
-                   } else {
-                       RevovlerMoving = false;
-                       arm.setPosition(ARM_DOWN);
-                       Revolver.goToSlot(0);
-                       setPathState(3);
-                   }
 
-                }
                 break;
 
             case 3:
               if (!follower.isBusy()) {
                 follower.followPath(Path3, true);
-                    setPathState(4);
                 }
-                break;
-            case 4:
                 if (!follower.isBusy()){
-                    follower.followPath(Path4,power, true);
-                    setPathState(5);
+                    follower.followPath(Path4, true);
                 }
-                break;
-
-            case 5:
                 if (!follower.isBusy()){
                     follower.followPath(Path5, true);
-                    setPathState(-1);
+
+                }
+                if (!follower.isBusy()){
+                    follower.followPath(Path6, true);
+
+                }
+                if (!follower.isBusy()){
+                    follower.followPath(Path7, true);
+                    if(follower.getPose().getX() > 42.895 && actionTimer.getElapsedTimeSeconds() > 1) {
+                        if (!RevovlerMoving) {
+                            RevolverTimer.reset();
+                            RevovlerMoving = true;
+                        }
+                        double elapsed = RevolverTimer.seconds();
+                        if (elapsed < 0.5) {
+                            Revolver.setTargetPosition(240);
+                            if (elapsed > 0.3 && elapsed < 0.45) arm.setPosition(ARM_UP);
+                            else arm.setPosition(ARM_DOWN);
+                        } else if (elapsed < 1.0) {
+                            Revolver.setTargetPosition(144);
+                            if (elapsed > 0.8 && elapsed < 0.95) arm.setPosition(ARM_UP);
+                            else arm.setPosition(ARM_DOWN);
+                        } else if (elapsed < 1.5) {
+                            Revolver.setTargetPosition(48);
+                            if (elapsed > 1.3 && elapsed < 1.45) arm.setPosition(ARM_UP);
+                            else arm.setPosition(ARM_DOWN);
+                        } else {
+                            RevovlerMoving = false;
+                            arm.setPosition(ARM_DOWN);
+                            Revolver.goToSlot(0);
+                            setPathState(-1);
+                        }
+                    }
                 }
                 break;
 
